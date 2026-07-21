@@ -28,7 +28,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full scroll-smooth">
       <body className="min-h-full flex flex-col antialiased" suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: `window.rdt=window.rdt||function(){(window.rdt.q=window.rdt.q||[]).push(arguments)};(function(d){var s=d.createElement('script');s.src='https://www.redditstatic.com/ads/pixel.js?pixel_id=a2_j6msvpujp3r0';s.async=1;d.head.appendChild(s);}(document));rdt('init','a2_j6msvpujp3r0');rdt('track','PageVisit');` }} />
+        <script dangerouslySetInnerHTML={{ __html: `window.rdt=window.rdt||function(){(window.rdt.q=window.rdt.q||[]).push(arguments)};rdt('init','a2_j6msvpujp3r0');rdt('track','PageVisit');` }} />
+        {/* @ts-ignore */}
+        <script async src="https://www.redditstatic.com/ads/pixel.js?pixel_id=a2_j6msvpujp3r0" />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />
