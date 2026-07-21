@@ -1,6 +1,7 @@
 import Link from "next/link";
 import s from "./home.module.css";
 import CheckoutButton from "@/components/CheckoutButton";
+import CtaLink from "@/components/CtaLink";
 
 export default function HomePage() {
   return (
@@ -20,12 +21,12 @@ export default function HomePage() {
             and tell you exactly what to do about each one.
           </p>
           <div className={s.heroCtas}>
-            <Link href="/screen" className={`${s.btn} ${s.btnPrimary}`}>
+            <CtaLink href="/screen" event="Lead" className={`${s.btn} ${s.btnPrimary}`}>
               Start with a free scan<span className={s.arrow}>→</span>
-            </Link>
-            <Link href="#pricing" className={`${s.btn} ${s.btnGhost}`}>
+            </CtaLink>
+            <CtaLink href="#pricing" event="ViewContent" className={`${s.btn} ${s.btnGhost}`}>
               See pricing
-            </Link>
+            </CtaLink>
           </div>
           <div className={s.trustRow}>
             <div className={s.trustItem}>
@@ -200,7 +201,7 @@ export default function HomePage() {
                 <li>Email-delivered summary</li>
                 <li>Sample of flagged posts</li>
               </ul>
-              <Link href="/screen" className={s.tierCta}>Get my free scan</Link>
+              <CtaLink href="/screen" event="Lead" className={s.tierCta}>Get my free scan</CtaLink>
             </div>
 
             <div className={`${s.tier} ${s.featured}`}>
@@ -313,7 +314,7 @@ export default function HomePage() {
         </svg>
         <h2>Your application is one post away from a problem.<br /><em>Find it before they do.</em></h2>
         <p>Free scan in under 3 minutes. No credit card. No account.</p>
-        <Link href="/screen" className={s.finalCtaBtn}>Run my free scan →</Link>
+        <CtaLink href="/screen" event="Lead" className={s.finalCtaBtn}>Run my free scan →</CtaLink>
       </div>
 
     </div>
