@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { getReport, getPdfUrl, type ReportData } from "@/lib/api";
 import CheckoutButton from "@/components/CheckoutButton";
+import { rdtTrack } from "@/lib/rdt";
 
 function shortId(id: string) {
   return "VF-" + id.replace(/-/g, "").slice(0, 6).toUpperCase();
@@ -30,7 +31,7 @@ export default function ReportPage() {
   useEffect(() => {
     if (!id) return;
     getReport(id as string)
-      .then((data) => { setReport(data); setLoading(false); })
+      .then((data) => { setReport(data); setLoading(false); rdtTrack("ViewContent"); })
       .catch((e) => { setErr(e.message); setLoading(false); });
   }, [id]);
 

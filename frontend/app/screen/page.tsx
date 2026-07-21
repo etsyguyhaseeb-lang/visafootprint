@@ -8,6 +8,7 @@ const TIER_LIMITS: Record<string, number> = { free: 1, standard: 3, attorney: 10
 import { Plus, Trash2, ChevronRight, ChevronLeft, CheckCircle, Loader2, AlertCircle, ChevronDown } from "lucide-react";
 import { submitScreening, getStatus, type AccountInput } from "@/lib/api";
 import CheckoutButton from "@/components/CheckoutButton";
+import { rdtTrack } from "@/lib/rdt";
 
 const COUNTRIES = [
   "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
@@ -115,6 +116,8 @@ function ScreenPageInner() {
         if (data.paid && data.tier) {
           setTier(data.tier as "free" | "standard" | "attorney" | "monitor");
           if (typeof window !== "undefined") localStorage.setItem("vf_session_id", sessionId);
+          const tierValue: Record<string, number> = { standard: 49, attorney: 199, monitor: 19 };
+          if (urlSessionId) rdtTrack("Purchase", { value: tierValue[data.tier] ?? 0, currency: "USD", transactionId: sessionId });
         }
       })
       .catch(() => {})
@@ -199,6 +202,7 @@ function ScreenPageInner() {
 
   const handleSubmit = async () => {
     if (!validateStep()) return;
+    rdtTrack("Lead");
     goNext();
     const msgs = [
       "Connecting to social media platforms…",

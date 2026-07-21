@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { rdtTrack } from "@/lib/rdt";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -15,7 +16,10 @@ export default function CheckoutButton({ tier, children, className, style, block
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const TIER_VALUE: Record<string, number> = { standard: 49, attorney: 199, monitor: 19 };
+
   const handleClick = async () => {
+    rdtTrack("AddToCart", { value: TIER_VALUE[tier] ?? 0, currency: "USD" });
     setLoading(true);
     setError("");
     try {

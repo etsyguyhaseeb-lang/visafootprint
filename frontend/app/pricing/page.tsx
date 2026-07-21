@@ -1,7 +1,9 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { CheckCircle, Zap, Shield, Crown } from "lucide-react";
+import { rdtTrack } from "@/lib/rdt";
 
 const plans = [
   {
@@ -76,6 +78,7 @@ const faqs = [
 ];
 
 export default function PricingPage() {
+  useEffect(() => { rdtTrack("ViewContent"); }, []);
   return (
     <div className="min-h-screen bg-white pt-20">
       {/* Hero */}
