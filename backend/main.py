@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="VisaScreenAI API",
+    title="VisaFootprint API",
     description="AI-powered social media screening for US visa applicants",
     version="1.0.0",
     lifespan=lifespan,
@@ -49,6 +49,12 @@ app.include_router(report_router, prefix="/api")
 app.include_router(stripe_router, prefix="/api")
 
 
+@app.get("/api/config")
+async def public_config():
+    from backend.routes.screen import scans_paused, SCANS_PAUSED_MSG
+    return {"scans_paused": scans_paused(), "message": SCANS_PAUSED_MSG}
+
+
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "VisaScreenAI API"}
+    return {"status": "ok", "service": "VisaFootprint API"}

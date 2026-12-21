@@ -9,12 +9,15 @@ export interface AccountInput {
 export interface ScreeningRequest {
   name: string;
   email: string;
+  phone: string;
+  sms_consent?: boolean;
   country: string;
   accounts: AccountInput[];
   reason: string;
   timeline: string;
   consent: boolean;
   tier?: string;
+  session_id?: string;
 }
 
 export interface ScreeningResponse {
@@ -36,20 +39,41 @@ export interface FlaggedPost {
   risk_category: string;
   explanation: string;
   post_url?: string;
+  next_step?: "leave" | "explain" | "check_form" | "attorney";
+}
+
+export interface AccountResult {
+  platform: string;
+  handle: string;
+  status: "scanned" | "private" | "not_found" | "blocked";
+  posts: number;
+}
+
+export async function getConfig(): Promise<{ scans_paused: boolean; message: string }> {
+  try {
+    const res = await fetch(`${BASE}/api/config`, { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    return res.json();
+  } catch {
+    return { scans_paused: false, message: "" };
+  }
 }
 
 export interface ReportData {
   name: string;
   country: string;
   reason: string;
-  accounts: AccountInput[];
-  overall_risk: "HIGH" | "MEDIUM" | "LOW";
-  risk_score: number;
-  scores: { political: number; content: number; network: number };
+  accounts: AccountResult[];
+  report_state?: "incomplete" | "flagged" | "none";
+  report_ref?: string;
+  lookback_months?: number;
+  partial?: boolean;
+  overall_risk: "HIGH" | "MEDIUM" | "LOW" | null;
+  risk_score: number | null;
+  scores: { political: number; content: number; network: number } | null;
   summary: string;
   flagged_posts: FlaggedPost[];
   risk_topics: string[];
-  sentiment: { positive: number; neutral: number; negative: number };
   recommendations: string[];
   overall_assessment: string;
   posts_analyzed: number;
@@ -88,6 +112,7 @@ export async function getStatus(jobId: string): Promise<StatusResponse> {
 
 export async function getReport(jobId: string): Promise<ReportData> {
   const res = await fetch(`${BASE}/api/report/${jobId}`);
+  if (res.status === 410) throw new Error("This report link has expired. Please run a new scan.");
   if (!res.ok) throw new Error(`Report fetch failed: ${res.status}`);
   return res.json();
 }

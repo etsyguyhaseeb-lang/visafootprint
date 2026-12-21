@@ -23,6 +23,11 @@ router = APIRouter()
 
 REPORTS_DIR       = os.getenv("REPORTS_DIR", ".tmp/reports")
 SHEETS_WEBHOOK    = os.getenv("GOOGLE_SHEETS_WEBHOOK_URL", "")
+SCANS_PAUSED_MSG  = "Scans are temporarily paused while we make improvements."
+
+
+def scans_paused() -> bool:
+    return os.getenv("SCANS_PAUSED", "").strip().lower() in ("1", "true", "yes", "on")
 
 # ── Tier account limits ───────────────────────────────────────────────────────
 TIER_ACCOUNT_LIMITS = {"free": 1, "standard": 3, "attorney": 10}
@@ -591,12 +596,15 @@ class AccountInput(BaseModel):
 class ScreeningRequest(BaseModel):
     name: str
     email: str
+    phone: str = ""
+    sms_consent: bool = False
     country: str
     accounts: List[AccountInput]
     reason: str
     timeline: str
     consent: bool
     tier: str = "free"
+    session_id: Optional[str] = None   # Stripe checkout session, proves payment even if the email differs
 
     @field_validator("tier")
     @classmethod
@@ -635,15 +643,26 @@ def _run_scraper_sync(platform: str, handle: str) -> list[dict]:
             timeout=SCRAPE_TIMEOUT,
         )
         err_text = result.stderr.decode("utf-8", errors="replace")
+        if err_text.strip():  # scraper diagnostics ([APIFY] HTTP codes etc.) must reach the logs
+            print(f"[SCRAPE-LOG] {platform} @{handle}: {err_text.strip()[-700:]}", flush=True)
         if result.returncode != 0 or not result.stdout.strip():
+            print(f"[SCRAPE] {platform} @{handle} FAILED rc={result.returncode}: {err_text[:300]}", flush=True)
             return [{"platform": platform,
                      "post_text": f"[SCRAPE_ERROR rc={result.returncode}: {err_text[:400]}]",
                      "post_url": "", "posted_at": None}]
-        return json.loads(result.stdout.decode("utf-8", errors="replace"))
+        out = json.loads(result.stdout.decode("utf-8", errors="replace"))
+        errs = [p for p in out if (p.get("post_text") or "").startswith("[SCRAPE_ERROR")]
+        if errs:
+            print(f"[SCRAPE] {platform} @{handle} error: {errs[0]['post_text'][:300]}", flush=True)
+        else:
+            print(f"[SCRAPE] {platform} @{handle} ok: {len(out)} posts", flush=True)
+        return out
     except subprocess.TimeoutExpired:
+        print(f"[SCRAPE] {platform} @{handle} TIMEOUT", flush=True)
         return [{"platform": platform, "post_text": "[SCRAPE_ERROR: timeout]",
                  "post_url": "", "posted_at": None}]
     except Exception as e:
+        print(f"[SCRAPE] {platform} @{handle} exception: {e}", flush=True)
         return [{"platform": platform, "post_text": f"[SCRAPE_ERROR: {e}]",
                  "post_url": "", "posted_at": None}]
 
@@ -670,6 +689,20 @@ def parse_manual_posts(platform: str, raw: str) -> list[dict]:
 
 # ── Background job ────────────────────────────────────────────────────────────
 
+async def _release_free_scan(db, report, submission_data: dict):
+    """A scan that produced no result must not use up the person's one free scan."""
+    if submission_data.get("tier", "free") != "free":
+        return
+    from sqlalchemy import delete
+    ip = submission_data.get("client_ip")
+    if ip:
+        await db.execute(delete(FreeIPUsage).where(FreeIPUsage.ip_address == ip))
+    sub = await db.get(Submission, report.submission_id)
+    if sub:
+        sub.lead_status = "scan_incomplete"
+    await db.commit()
+
+
 async def run_screening_job(report_id: str, submission_data: dict):
     from backend.database import AsyncSessionLocal
     from tools.analyze_with_ai import analyze_posts
@@ -687,8 +720,11 @@ async def run_screening_job(report_id: str, submission_data: dict):
         try:
             accounts = submission_data.get("accounts", [])
 
-            # 1. Collect posts — use pasted text when provided, else scrape
+            # 1. Collect posts — use pasted text when provided, else scrape.
+            #    Track what was really read per account so the report can never claim more.
+            from backend.report_status import classify_account_posts, report_status
             all_posts: list[dict] = []
+            account_results: list[dict] = []
             for acc in accounts:
                 platform = acc.get("platform", "twitter")
                 manual = acc.get("manual_posts", "")
@@ -697,9 +733,53 @@ async def run_screening_job(report_id: str, submission_data: dict):
                 else:
                     posts = await scrape_account_subprocess(platform, acc.get("handle", ""))
                 all_posts.extend(posts)
+                account_results.append(
+                    classify_account_posts(platform, acc.get("handle", ""), posts, bool(manual and manual.strip()))
+                )
 
-            # 2. AI analysis (blocking — run in thread pool, 4-min hard cap)
             loop = asyncio.get_event_loop()
+            report_ref = "VF-" + report_id.replace("-", "")[:6].upper()
+            user_email = submission_data.get("email", "")
+            frontend_url = os.getenv("FRONTEND_URL", "https://visafootprint.com").rstrip("/")
+            report_url = f"{frontend_url}/result/{report_id}"
+            first_acc = account_results[0] if account_results else {}
+
+            # 2. Rule: no posts read => "Scan incomplete". No AI call, no score, no PDF, no upsell.
+            if report_status(account_results)["state"] == "incomplete":
+                from tools.analyze_with_ai import _empty_result
+                analysis = _empty_result()
+                analysis.update({
+                    "report_state": "incomplete", "report_ref": report_ref,
+                    "name": submission_data["name"], "country": submission_data["country"],
+                    "reason": submission_data["reason"], "timeline": submission_data.get("timeline", ""),
+                    "accounts": account_results, "lookback_months": 12,
+                    "generated_at": datetime.utcnow().strftime("%Y-%m-%d"),
+                })
+                report.status      = "done"
+                report.report_json = analysis
+                report.pdf_path    = None
+                await _release_free_scan(db, report, submission_data)
+                print(f"[SCREENING] {report_ref} incomplete: 0 posts read", flush=True)
+                try:
+                    from backend.email_utils import send_email, scan_incomplete_html
+                    await send_email(
+                        to=user_email,
+                        subject="VisaFootprint — we couldn't finish your scan",
+                        html=scan_incomplete_html(submission_data.get("name", ""), report_url,
+                                                  first_acc.get("platform", ""), first_acc.get("handle", "")),
+                    )
+                except Exception as mail_err:
+                    print(f"[EMAIL] scan-incomplete send failed: {mail_err}", flush=True)
+                from backend.integrations import send_to_ghl
+                await send_to_ghl("scan_incomplete", name=submission_data.get("name", ""), email=user_email,
+                                  report_ref=report_ref, report_url=report_url,
+                                  platform=first_acc.get("platform", ""), handle=first_acc.get("handle", ""),
+                                  tier=submission_data.get("tier", "free"))
+                report.updated_at = datetime.utcnow()
+                await db.commit()
+                return
+
+            # 2b. AI analysis (blocking — run in thread pool, 4-min hard cap)
             analysis = await asyncio.wait_for(
                 loop.run_in_executor(
                     None,
@@ -712,17 +792,23 @@ async def run_screening_job(report_id: str, submission_data: dict):
                 timeout=240.0,
             )
 
-            # Enrich with submission metadata for PDF
+            # Enrich with submission metadata for PDF. The email address is deliberately NOT stored here.
             analysis["name"]     = submission_data["name"]
-            analysis["email"]    = submission_data.get("email", "")
             analysis["country"]  = submission_data["country"]
             analysis["reason"]   = submission_data["reason"]
             analysis["timeline"] = submission_data.get("timeline", "")
-            analysis["accounts"] = accounts
+            analysis["report_ref"] = report_ref
+            analysis["lookback_months"] = 12
+            analysis["generated_at"] = datetime.utcnow().strftime("%Y-%m-%d")
+            analysis["accounts"] = account_results
+            analysis["report_state"] = report_status(
+                account_results, len(analysis.get("flagged_posts", []))
+            )["state"]
+            analysis["partial"] = report_status(account_results)["partial"]
 
             # 3a. Fetch profile images for each account (non-blocking failures ignored)
             enriched_accounts = []
-            for idx, acc in enumerate(accounts):
+            for idx, acc in enumerate(account_results):
                 img_path = await loop.run_in_executor(
                     None, _fetch_profile_image_sync,
                     acc.get("platform", ""), acc.get("handle", ""), report_id, idx,
@@ -783,22 +869,23 @@ async def run_screening_job(report_id: str, submission_data: dict):
             except Exception:
                 pass
 
-            # 5. Send "report ready" email
-            user_email = submission_data.get("email", "")
-            if user_email:
-                try:
-                    from backend.email_utils import send_email, report_ready_html
-                    frontend_url = os.getenv("FRONTEND_URL", "https://visafootprint.com").rstrip("/")
-                    report_url   = f"{frontend_url}/result/{report_id}"
-                    risk_level   = analysis.get("overall_risk", "LOW").upper()
-                    score        = int(analysis.get("risk_score", 0))
-                    await send_email(
-                        to=user_email,
-                        subject="VisaFootprint — your report is ready",
-                        html=report_ready_html(submission_data.get("name", ""), report_url, risk_level, score),
-                    )
-                except Exception as mail_err:
-                    print(f"[EMAIL] report-ready send failed: {mail_err}", flush=True)
+            # 5. Send "report ready" email + sync to GoHighLevel (never include scores or flagged posts)
+            try:
+                from backend.email_utils import send_email, report_ready_html
+                await send_email(
+                    to=user_email,
+                    subject="VisaFootprint — your report is ready",
+                    html=report_ready_html(submission_data.get("name", ""), report_url),
+                )
+            except Exception as mail_err:
+                print(f"[EMAIL] report-ready send failed: {mail_err}", flush=True)
+            from backend.integrations import send_to_ghl
+            await send_to_ghl("report_ready", name=submission_data.get("name", ""), email=user_email,
+                              report_ref=report_ref, report_url=report_url,
+                              report_state=analysis.get("report_state", ""),
+                              posts_analyzed=analysis.get("posts_analyzed", 0),
+                              flags_count=len(analysis.get("flagged_posts", [])),
+                              tier=submission_data.get("tier", "free"))
 
         except Exception as exc:
             import traceback
@@ -806,6 +893,13 @@ async def run_screening_job(report_id: str, submission_data: dict):
             print(f"[SCREENING ERROR] job={report_id}\n{tb}", flush=True)
             report.status        = "failed"
             report.error_message = tb[:3000]
+            try:
+                await _release_free_scan(db, report, submission_data)
+                from backend.integrations import send_to_ghl
+                await send_to_ghl("scan_failed", name=submission_data.get("name", ""),
+                                  email=submission_data.get("email", ""), report_ref="VF-" + report_id.replace("-", "")[:6].upper())
+            except Exception:
+                pass
 
         report.updated_at = datetime.utcnow()
         await db.commit()
@@ -832,6 +926,9 @@ async def submit_screening(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
+    if scans_paused():
+        raise HTTPException(status_code=503, detail=SCANS_PAUSED_MSG)
+
     client_ip = _get_client_ip(request)
 
     # Block disposable / temp-mail addresses
@@ -856,7 +953,7 @@ async def submit_screening(
 
         # Block by email (lifetime) — catches same person on a different network
         email_count = await db.execute(
-            select(func.count()).where(Submission.email == req.email)
+            select(func.count()).where(Submission.email == req.email, Submission.lead_status != "scan_incomplete")
         )
         if (email_count.scalar() or 0) >= 1:
             raise HTTPException(status_code=429, detail=_UPGRADE_MSG)
@@ -864,12 +961,23 @@ async def submit_screening(
         # Paid tier: verify payment record exists for this email
         paid_check = await db.execute(
             select(PaidOrder).where(
-                PaidOrder.email == req.email,
+                func.lower(PaidOrder.email) == req.email.lower().strip(),
                 PaidOrder.tier  == req.tier,
                 PaidOrder.paid  == True,
             )
         )
-        if not paid_check.scalar_one_or_none():
+        paid_ok = paid_check.scalars().first() is not None
+        if not paid_ok and req.session_id:
+            # Customer paid with a different email than they typed in the form
+            by_session = await db.execute(
+                select(PaidOrder).where(
+                    PaidOrder.stripe_session_id == req.session_id,
+                    PaidOrder.tier == req.tier,
+                    PaidOrder.paid == True,
+                )
+            )
+            paid_ok = by_session.scalars().first() is not None
+        if not paid_ok:
             raise HTTPException(
                 status_code=402,
                 detail=f"UPGRADE_REQUIRED: No payment found for the {req.tier.title()} plan. Please complete your purchase first.",
@@ -915,6 +1023,8 @@ async def submit_screening(
         "reason":   req.reason,
         "timeline": req.timeline,
         "accounts": [a.model_dump() for a in req.accounts],
+        "tier":     req.tier or "free",
+        "client_ip": client_ip if is_free else None,
     }
 
     background_tasks.add_task(run_screening_job, report.id, submission_data)
@@ -927,12 +1037,24 @@ async def submit_screening(
         "timestamp":  datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC"),
         "name":       req.name,
         "email":      req.email,
+        "phone":      req.phone.strip(),
         "country":    req.country,
         "accounts":   accounts_str,
         "reason":     req.reason,
         "timeline":   req.timeline,
         "job_id":     report.id,
     })
+
+    # Sync the lead to GoHighLevel (fire-and-forget)
+    from backend.integrations import send_to_ghl
+    first = next((a for a in req.accounts if a.handle.strip()), None)
+    background_tasks.add_task(
+        send_to_ghl, "scan_submitted", name=req.name, email=req.email,
+        phone=req.phone.strip(), sms_consent="yes" if req.sms_consent else "no",
+        country=req.country, reason=req.reason, timeline=req.timeline,
+        platform=first.platform if first else "", handle=first.handle if first else "",
+        accounts=accounts_str, tier=req.tier or "free", report_ref="VF-" + report.id.replace("-", "")[:6].upper(),
+    )
 
     return {"job_id": report.id, "status": "queued"}
 
@@ -945,5 +1067,5 @@ async def get_status(job_id: str, db: AsyncSession = Depends(get_db)):
     return {
         "job_id": job_id,
         "status": report.status,
-        "error":  report.error_message,
+        "error":  "Scan failed" if report.status == "failed" else None,  # never expose tracebacks
     }

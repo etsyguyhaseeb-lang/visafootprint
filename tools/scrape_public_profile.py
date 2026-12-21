@@ -156,17 +156,21 @@ def scrape_twitter(handle: str) -> list[dict]:
             if results:
                 return results
 
-    # 3. Apify Twitter scraper
+    # 3. Apify Twitter scraper. The old actor (vdrmota~twitter-scraper) was removed from the Store (404).
+    #    Try the current pay-per-event actors in order; each returns tweets with text/url/createdAt.
     if _USE_PAID and APIFY_TOKEN:
-        apify = _apify_run("vdrmota~twitter-scraper",
-                           {"startUrls": [{"url": f"https://twitter.com/{handle}"}],
-                            "maxItems": MAX_POSTS})
-        if apify:
-            results = [{"platform": "Twitter/X",
-                        "post_text": i.get("full_text") or i.get("text") or "",
-                        "post_url":  f"https://x.com/{handle}/status/{i.get('id_str','')}",
-                        "posted_at": i.get("created_at")}
-                       for i in apify if isinstance(i, dict) and (i.get("full_text") or i.get("text")) and not i.get("noResults")]
+        for actor in ("apidojo~tweet-scraper", "apidojo~twitter-scraper-lite"):
+            apify = _apify_run(actor, {"twitterHandles": [handle], "maxItems": MAX_POSTS, "sort": "Latest"})
+            results = []
+            for i in apify:
+                if not isinstance(i, dict) or i.get("noResults") or i.get("demo"):
+                    continue
+                text = (i.get("fullText") or i.get("full_text") or i.get("text") or "").strip()
+                if not text:
+                    continue
+                results.append({"platform": "Twitter/X", "post_text": text,
+                                "post_url": i.get("url") or i.get("twitterUrl") or f"https://x.com/{handle}/status/{i.get('id','')}",
+                                "posted_at": i.get("createdAt") or i.get("created_at")})
             if results:
                 return results
 
@@ -288,6 +292,11 @@ def _parse_fb_item(item: dict, fb_url: str) -> dict | None:
 
 
 def scrape_facebook(handle: str) -> list[dict]:
+    # An email address or a name with spaces is not a Facebook page/username. Don't pay Apify to fail.
+    if not handle.startswith("http") and ("@" in handle or " " in handle.strip()):
+        return _err("Facebook",
+                    "Facebook needs the profile or page username (facebook.com/username) or its link, not an email or a name. "
+                    "Use the 'Paste posts' option if the profile is personal.", "")
     fb_url = handle if handle.startswith("http") else f"https://www.facebook.com/{handle}"
 
     if _USE_PAID:
@@ -397,13 +406,15 @@ def _parse_li_item(item: dict, profile_url: str) -> dict | None:
     if not text:
         return None
     url = (
-        item.get("url") or item.get("postUrl") or item.get("link") or
+        item.get("linkedinUrl") or item.get("url") or item.get("postUrl") or item.get("link") or
         item.get("shareUrl") or profile_url
     )
     ts = (
         item.get("postedAt") or item.get("publishedAt") or item.get("date") or
         item.get("createdAt") or item.get("timestamp")
     )
+    if isinstance(ts, dict):  # harvestapi: {"date": "...", "timestamp": ...}
+        ts = ts.get("date") or ts.get("timestamp")
     return {"platform": "LinkedIn", "post_text": text, "post_url": url, "posted_at": str(ts or "")}
 
 
@@ -419,27 +430,12 @@ def scrape_linkedin(handle: str) -> list[dict]:
                     "LinkedIn requires Apify (set USE_PAID_SCRAPERS=true) or use the 'Paste posts' option",
                     profile_url)
 
-    # Actor 1: curious_coder~linkedin-posts-scraper (most popular)
-    apify = _apify_run("curious_coder~linkedin-posts-scraper",
-                       {"profileUrls": [profile_url], "maxPosts": MAX_POSTS})
+    # harvestapi~linkedin-profile-posts: pay per post, no LinkedIn login needed.
+    # (The older curious_coder / dev_fusion / bebity actors were removed from the Apify Store.)
+    apify = _apify_run("harvestapi~linkedin-profile-posts",
+                       {"targetUrls": [profile_url], "maxPosts": MAX_POSTS})
     if apify:
         results = [r for r in (_parse_li_item(i, profile_url) for i in apify) if r]
-        if results:
-            return results[:MAX_POSTS]
-
-    # Actor 2: dev_fusion~linkedin-profile-posts-scraper (alternative)
-    apify2 = _apify_run("dev_fusion~linkedin-profile-posts-scraper",
-                        {"profileUrl": profile_url, "maxPosts": MAX_POSTS})
-    if apify2:
-        results = [r for r in (_parse_li_item(i, profile_url) for i in apify2) if r]
-        if results:
-            return results[:MAX_POSTS]
-
-    # Actor 3: bebity~linkedin-profile-scraper (another fallback)
-    apify3 = _apify_run("bebity~linkedin-profile-scraper",
-                        {"profileUrls": [profile_url], "maxResults": MAX_POSTS})
-    if apify3:
-        results = [r for r in (_parse_li_item(i, profile_url) for i in apify3) if r]
         if results:
             return results[:MAX_POSTS]
 

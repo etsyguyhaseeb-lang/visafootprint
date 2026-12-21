@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import RedditPixel from "@/components/RedditPixel";
 
 export const metadata: Metadata = {
   title: "VisaFootprint — Find what USCIS will find. Before they find it.",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   icons: {
     icon: "/icon.svg",
     shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: "/apple-touch-icon.png",
   },
   openGraph: {
     title: "VisaFootprint — Find what USCIS will find. Before they find it.",
@@ -28,9 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="h-full scroll-smooth">
       <body className="min-h-full flex flex-col antialiased" suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: `window.rdt=window.rdt||function(){window.rdt.sendEvent?window.rdt.sendEvent.apply(window.rdt,arguments):(window.rdt.callQueue=window.rdt.callQueue||[]).push(arguments)};window.rdt.callQueue=window.rdt.callQueue||[];rdt('init','a2_j6msvpujp3r0');rdt('track','PageVisit');` }} />
-        {/* @ts-ignore */}
-        <script async src="https://www.redditstatic.com/ads/pixel.js?pixel_id=a2_j6msvpujp3r0" />
+        <RedditPixel />
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

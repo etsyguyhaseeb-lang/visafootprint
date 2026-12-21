@@ -9,3 +9,8 @@ __pycache__/
 venv/
 *.egg-info/
 .DS_Store
+
+# customer data backups (never commit)
+backup/
+Social Scan Tool Leads*.xlsx
+modifications/

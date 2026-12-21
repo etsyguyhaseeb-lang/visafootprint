@@ -33,6 +33,9 @@ class CheckoutRequest(BaseModel):
 
 @router.post("/checkout")
 async def create_checkout(req: CheckoutRequest):
+    from backend.routes.screen import scans_paused, SCANS_PAUSED_MSG
+    if scans_paused():
+        raise HTTPException(status_code=503, detail=SCANS_PAUSED_MSG)
     tier = req.tier.lower()
     price_id = PRICE_IDS.get(tier)
     if not price_id:
@@ -55,7 +58,7 @@ async def create_checkout(req: CheckoutRequest):
 
 
 @router.get("/check-paid")
-async def check_paid(email: str):
+async def check_paid(email: str):  # NOTE: email in query string is logged by the host; move to POST later
     """Look up whether an email has a paid order. Used to restore tier after navigation."""
     if not email or "@" not in email:
         return {"paid": False, "tier": None}
@@ -135,7 +138,8 @@ async def stripe_webhook(request: Request):
                     await db.commit()
                     is_new = True
 
-            print(f"[STRIPE] Payment recorded: {session_id} tier={tier} email={email}", flush=True)
+            from backend.integrations import mask_email
+            print(f"[STRIPE] Payment recorded: {session_id} tier={tier} email={mask_email(email)}", flush=True)
 
             if is_new and email:
                 from backend.models import Submission
@@ -149,12 +153,21 @@ async def stripe_webhook(request: Request):
                     await db2.commit()
 
             if is_new and email:
+                from backend.integrations import send_to_ghl
+                await send_to_ghl("payment_confirmed", name=(data.get("customer_details") or {}).get("name", ""),
+                                  email=email, tier=tier, stripe_session_id=session_id,
+                                  screen_url=f"{FRONTEND_URL}/screen?session_id={session_id}")
+
+            if is_new and email:
                 screen_url = f"{FRONTEND_URL}/screen?session_id={session_id}"
                 await send_email(
                     to=email,
                     subject="VisaFootprint — payment confirmed, start your screening",
                     html=payment_confirmed_html(tier, screen_url),
                 )
+        elif event_type in ("payment_intent.payment_failed", "invoice.payment_failed",
+                            "charge.refunded", "customer.subscription.deleted"):
+            await _sync_billing_event(event_type, event["data"]["object"])
     except Exception as exc:
         import traceback
         print(f"[WEBHOOK] Processing error: {exc}", flush=True)
@@ -162,3 +175,35 @@ async def stripe_webhook(request: Request):
         raise HTTPException(status_code=500, detail=str(exc))
 
     return {"received": True}
+
+
+async def _sync_billing_event(event_type: str, obj: dict) -> None:
+    """Tell GoHighLevel about failed payments, refunds and cancelled Monitor plans. Best effort."""
+    from backend.integrations import send_to_ghl
+    email, name, tier = "", "", ""
+    try:
+        email = (obj.get("receipt_email") or obj.get("customer_email")
+                 or (obj.get("billing_details") or {}).get("email") or "")
+        name = (obj.get("billing_details") or {}).get("name") or ""
+        if not email and obj.get("customer") and stripe.api_key:
+            cust = stripe.Customer.retrieve(obj["customer"])
+            email, name = cust.get("email") or "", cust.get("name") or ""
+        if email:
+            async with AsyncSessionLocal() as db:
+                row = (await db.execute(
+                    select(PaidOrder).where(PaidOrder.email == email.lower().strip())
+                    .order_by(PaidOrder.created_at.desc())
+                )).scalars().first()
+                tier = row.tier if row else ""
+    except Exception as exc:
+        print(f"[GHL] billing lookup failed: {type(exc).__name__}", flush=True)
+    event = {
+        "payment_intent.payment_failed": "payment_failed",
+        "invoice.payment_failed": "payment_failed",
+        "charge.refunded": "refunded",
+        "customer.subscription.deleted": "subscription_cancelled",
+    }[event_type]
+    if email:
+        await send_to_ghl(event, name=name, email=email, tier=tier or "free")
+    else:
+        print(f"[GHL] {event}: no email on Stripe object, not synced", flush=True)

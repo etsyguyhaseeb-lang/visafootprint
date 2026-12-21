@@ -1,12 +1,12 @@
 "use client";
 import { useState, useEffect, Suspense } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const TIER_LIMITS: Record<string, number> = { free: 1, standard: 3, attorney: 10, monitor: 3 };
 import { Plus, Trash2, ChevronRight, ChevronLeft, CheckCircle, Loader2, AlertCircle, ChevronDown } from "lucide-react";
-import { submitScreening, getStatus, type AccountInput } from "@/lib/api";
+import { submitScreening, getStatus, getConfig, type AccountInput } from "@/lib/api";
 import CheckoutButton from "@/components/CheckoutButton";
 import { rdtTrack } from "@/lib/rdt";
 
@@ -91,7 +91,6 @@ const VisaFootprintMark = () => (
 );
 
 function ScreenPageInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
@@ -102,6 +101,8 @@ function ScreenPageInner() {
   const [upsellOpen, setUpsellOpen] = useState(false);
   const [upsellReason, setUpsellReason] = useState<"limit" | "timed">("timed");
   const maxAccounts = TIER_LIMITS[tier] ?? 1;
+  const [pausedMsg, setPausedMsg] = useState("");
+  useEffect(() => { getConfig().then((c) => { if (c.scans_paused) setPausedMsg(c.message); }); }, []);
 
   // Restore tier from URL session_id (fresh return from Stripe) or localStorage (returning user)
   useEffect(() => {
@@ -152,6 +153,8 @@ function ScreenPageInner() {
     return () => clearTimeout(t);
   }, [email, tier]);
 
+  const [phone, setPhone] = useState("");
+  const [smsConsent, setSmsConsent] = useState(false);
   const [country, setCountry] = useState("");
   const [countrySearch, setCountrySearch] = useState("");
   const [accounts, setAccounts] = useState<AccountInput[]>([{ platform: "Twitter/X", handle: "" }]);
@@ -185,6 +188,8 @@ function ScreenPageInner() {
     if (step === 0) {
       if (!name.trim()) { setError("Please enter your full name."); return false; }
       if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Please enter a valid email."); return false; }
+      const phoneDigits = phone.replace(/\D/g, "");
+      if (phoneDigits.length < 7 || phoneDigits.length > 15) { setError("Please enter a valid phone number, including the country code."); return false; }
       if (!country) { setError("Please select your country of origin."); return false; }
     }
     if (step === 1) {
@@ -224,12 +229,12 @@ function ScreenPageInner() {
         handle: a.handle.trim(),
         ...(a.manual_posts?.trim() ? { manual_posts: a.manual_posts.trim() } : {}),
       }));
-      const res = await submitScreening({ name, email, country, accounts: validAccounts, reason, timeline, consent, tier });
+      const res = await submitScreening({ name, email, phone: phone.trim(), sms_consent: smsConsent, country, accounts: validAccounts, reason, timeline, consent, tier, session_id: (searchParams.get("session_id") || localStorage.getItem("vf_session_id") || undefined) });
       const jobId = res.job_id;
       const poll = async () => {
         const status = await getStatus(jobId);
-        if (status.status === "done") { clearInterval(interval); router.push(`/result/${jobId}`); }
-        else if (status.status === "failed") { clearInterval(interval); setError(status.error ?? "Screening failed. Please try again."); setStep(2); }
+        if (status.status === "done") { clearInterval(interval); window.location.assign(`/result/${jobId}`); }
+        else if (status.status === "failed") { clearInterval(interval); setError("We could not complete your scan. Please try again."); setStep(2); }
         else { setTimeout(poll, 3000); }
       };
       setTimeout(poll, 3000);
@@ -253,6 +258,12 @@ function ScreenPageInner() {
   return (
     <div style={{ minHeight: "100vh", background: "var(--paper)", color: "var(--ink)", paddingTop: 80, paddingBottom: 80 }}>
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 24px" }}>
+
+        {pausedMsg && (
+          <div role="alert" style={{ background: "#fff1e6", color: "#1c1c1e", borderRadius: 16, padding: "16px 20px", marginBottom: 24, fontSize: 15, lineHeight: 1.5, textAlign: "center", fontWeight: 600 }}>
+            {pausedMsg}
+          </div>
+        )}
 
         {/* Header */}
         <div style={{ textAlign: "center", marginBottom: 48 }}>
@@ -363,6 +374,14 @@ function ScreenPageInner() {
                   <div>
                     <label style={{ display: "block", fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 8 }}>Email Address *</label>
                     <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="your.email@example.com" className={inputCls} />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 8 }}>Phone Number *</label>
+                    <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" autoComplete="tel" placeholder="+1 555 123 4567" className={inputCls} />
+                    <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 10, fontSize: 12, color: "var(--ink-soft)", cursor: "pointer" }}>
+                      <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} style={{ marginTop: 2 }} />
+                      <span>Text me when my report is ready. Optional. Message and data rates may apply. Reply STOP to opt out.</span>
+                    </label>
                   </div>
                   <div>
                     <label style={{ display: "block", fontFamily: "'JetBrains Mono', monospace", fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 8 }}>Country of Origin *</label>

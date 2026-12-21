@@ -31,7 +31,7 @@ export default function HomePage() {
           <div className={s.trustRow}>
             <div className={s.trustItem}>
               <span className={s.trustLabel}>Lookback</span>
-              <span className={s.trustValue}>5 years</span>
+              <span className={s.trustValue}>12 months</span>
             </div>
             <div className={s.trustItem}>
               <span className={s.trustLabel}>Turnaround</span>
@@ -71,21 +71,21 @@ export default function HomePage() {
               <span className={`${s.flagDot} ${s.dotRed}`} />
               <div className={s.flagText}>
                 <span className={s.flagPost}>&ldquo;Can&apos;t wait to work under the table when I land lol&rdquo;</span>
-                <span className={`${s.flagAction} ${s.actionDelete}`}>Action: Delete · Conflicts with F-1 status</span>
+                <span className={`${s.flagAction} ${s.actionDelete}`}>Next step: Talk to an attorney first · Conflicts with F-1 status</span>
               </div>
             </div>
             <div className={s.flagRow}>
               <span className={`${s.flagDot} ${s.dotAmber}`} />
               <div className={s.flagText}>
                 <span className={s.flagPost}>Tagged photo at protest, 2022</span>
-                <span className={`${s.flagAction} ${s.actionArchive}`}>Action: Archive · Prep talking point</span>
+                <span className={`${s.flagAction} ${s.actionArchive}`}>Next step: Be ready to explain</span>
               </div>
             </div>
             <div className={s.flagRow}>
               <span className={`${s.flagDot} ${s.dotAmber}`} />
               <div className={s.flagText}>
                 <span className={s.flagPost}>LinkedIn says &ldquo;Software Engineer,&rdquo; IG says &ldquo;DJ&rdquo;</span>
-                <span className={`${s.flagAction} ${s.actionArchive}`}>Action: Reconcile before interview</span>
+                <span className={`${s.flagAction} ${s.actionArchive}`}>Next step: Check against your form</span>
               </div>
             </div>
           </div>
@@ -135,13 +135,13 @@ export default function HomePage() {
             <div className={s.step}>
               <div className={s.stepNum}>ii.</div>
               <h3 className={s.stepH3}>AI scan, attorney-grade rules</h3>
-              <p className={s.stepP}>Our system analyzes up to 5 years of content against the actual grounds of inadmissibility under INA §212 and DS-160 disclosure questions.</p>
+              <p className={s.stepP}>Our system analyzes recent content against the actual grounds of inadmissibility under INA §212 and DS-160 disclosure questions.</p>
               <span className={s.stepTag}>INA §212 rule set</span>
             </div>
             <div className={s.step}>
               <div className={s.stepNum}>iii.</div>
               <h3 className={s.stepH3}>Get a plan, not just flags</h3>
-              <p className={s.stepP}>PDF report with every flagged post, why it&apos;s flagged, and a specific action — delete, archive, leave, or be ready to explain at your interview.</p>
+              <p className={s.stepP}>PDF report with every flagged post, why it&apos;s flagged, and a clear next step: leave it, be ready to explain, check it against your form, or talk to an attorney first.</p>
               <span className={s.stepTag}>Delivered in 24–48hrs</span>
             </div>
           </div>
@@ -162,7 +162,7 @@ export default function HomePage() {
             <div className={`${s.whyCard} ${s.dark}`}>
               <div className={s.whyEyebrow}>02 — Action, not anxiety</div>
               <h3>We tell you <em>what to do</em>, not just what&apos;s wrong.</h3>
-              <p>Every flagged post comes with a specific action. Delete it. Archive it. Add it to your interview prep document. No vague &ldquo;this might be risky&rdquo; — actual decisions you can execute today.</p>
+              <p>Every flagged post comes with one of four clear next steps: leave it, be ready to explain, check it against your form, or talk to an attorney first.</p>
             </div>
             <div className={`${s.whyCard} ${s.dark}`}>
               <div className={s.whyEyebrow}>03 — Human review available</div>
@@ -216,10 +216,10 @@ export default function HomePage() {
               <p className={s.tierPitch}>Full screening across your real digital footprint. Built for B1/B2, F-1, H-1B, AOS, and family-based applicants.</p>
               <ul className={s.tierList}>
                 <li>Up to 3 accounts</li>
-                <li>5-year lookback (DS-160 match)</li>
+                <li>12-month lookback</li>
                 <li>Cross-platform consistency check</li>
                 <li>Full PDF report with risk scores</li>
-                <li>Post-by-post action plan</li>
+                <li>Post-by-post next steps</li>
                 <li>Priority processing · 48hr turnaround</li>
               </ul>
               <CheckoutButton tier="standard" className={s.tierCta}>Run Standard Scan — $49</CheckoutButton>
@@ -282,7 +282,7 @@ export default function HomePage() {
             </details>
             <details className={s.faqItem}>
               <summary>Why use this if I already have a lawyer?</summary>
-              <p>Most immigration lawyers don&apos;t have time to go post-by-post through 5+ years of your content. We do that work and hand the results to you (or your lawyer) in a format that&apos;s easy to act on. We also offer white-label and bulk plans for firms.</p>
+              <p>Most immigration lawyers don&apos;t have time to go post-by-post through months of your content. We do that work and hand the results to you (or your lawyer) in a format that&apos;s easy to act on. We also offer white-label and bulk plans for firms.</p>
             </details>
             <details className={s.faqItem}>
               <summary>Do you store my passwords or private content?</summary>

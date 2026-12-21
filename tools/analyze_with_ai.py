@@ -68,7 +68,8 @@ Provide a comprehensive risk analysis in the following JSON format ONLY (no othe
       "date": "<date if available or null>",
       "risk_level": "HIGH" | "MEDIUM" | "LOW",
       "risk_category": "<e.g. Political Extremism, Anti-Government Rhetoric, etc>",
-      "explanation": "<why this is a risk and what a consular officer would note>"
+      "explanation": "<why this is a risk and what a consular officer would note>",
+      "next_step": "leave" | "explain" | "check_form" | "attorney"
     }}
   ],
   "network_connections": [
@@ -84,13 +85,8 @@ Provide a comprehensive risk analysis in the following JSON format ONLY (no othe
     }}
   ],
   "risk_topics": ["<topic1>", "<topic2>"],
-  "sentiment": {{
-    "positive": <0-100 integer>,
-    "neutral": <0-100 integer>,
-    "negative": <0-100 integer>
-  }},
   "recommendations": [
-    "<specific actionable advice for the applicant>",
+    "<practical advice: be ready to explain, check it against your form, or talk to an attorney first>",
     "<second recommendation>",
     "<third recommendation>"
   ],
@@ -98,12 +94,12 @@ Provide a comprehensive risk analysis in the following JSON format ONLY (no othe
 }}
 
 Rules:
+- NEVER tell the applicant to delete, remove, hide, archive or edit any post or account. Deleting content can look like concealment and may be legally risky. The only allowed next steps are: "leave" (no action), "explain" (be ready to explain it), "check_form" (check it against what you wrote on your visa form), "attorney" (talk to an immigration attorney first).
 - risk_score 0-30 = LOW, 31-60 = MEDIUM, 61-100 = HIGH
 - Include ALL posts that COULD hurt the applicant's visa chances in flagged_posts (max 20) — HIGH, MEDIUM, and LOW risk
 - BIAS TOWARD FLAGGING: if you are uncertain whether to flag a post, ALWAYS include it as MEDIUM or LOW rather than omitting it
 - Concerning content to actively hunt for: drug references (casual or serious), anti-government rhetoric, illegal activity support, extremism, violence, controversial political content, anti-American sentiment, border/immigration criticism, law enforcement criticism, weapon references, profanity patterns, foreign political affiliations, protest participation or organization
 - network_connections: populate when posts contain mentions of concerning individuals/organizations (max 6); use empty array [] when no connections found
-- sentiment percentages must sum to 100
 - scores.political, scores.content, scores.network are independent sub-scores
 - If most posts appear clean, look harder — check bio, captions, hashtags, and subtle language patterns
 - Applicants need to know about ALL potential problem posts, not just the worst ones — omitting a LOW risk post could cost them their visa"""
@@ -179,16 +175,16 @@ def analyze_posts(
 
 def _empty_result() -> dict:
     return {
-        "overall_risk": "LOW",
-        "risk_score": 0,
-        "scores": {"political": 0, "content": 0, "network": 0},
-        "summary": "No posts available for analysis.",
+        "scan_status": "incomplete",
+        "overall_risk": None,
+        "risk_score": None,
+        "scores": None,
+        "summary": "No posts were available for analysis.",
         "flagged_posts": [],
         "network_connections": [],
         "risk_topics": [],
-        "sentiment": {"positive": 50, "neutral": 40, "negative": 10},
-        "recommendations": ["Ensure your social media profiles are set to public for accurate screening."],
-        "overall_assessment": "Insufficient data for analysis.",
+        "recommendations": ["Check the handle and make sure the profile is public, then run the scan again."],
+        "overall_assessment": "Scan incomplete: no posts could be read, so no result is given.",
         "posts_analyzed": 0,
         "platforms_analyzed": [],
     }

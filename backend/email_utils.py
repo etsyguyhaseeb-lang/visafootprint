@@ -1,19 +1,32 @@
 """
 Transactional email via Resend (https://resend.com).
-Set RESEND_API_KEY in .env. Fails silently if key is missing.
+Set RESEND_API_KEY on the server. Without it, emails are skipped and logged.
+Emails never contain scores or flagged posts: only a link to the report.
 """
+import html as _html
 import os
 import httpx
 
 RESEND_API_KEY   = os.getenv("RESEND_API_KEY", "")
 FROM_ADDRESS     = os.getenv("EMAIL_FROM", "VisaFootprint <noreply@visafootprint.com>")
 FRONTEND_URL     = os.getenv("FRONTEND_URL", "https://visafootprint.com").rstrip("/")
+# Who sends customer emails: "ghl" (default: GoHighLevel workflows send them) or "resend".
+# Never enable both, or customers get every email twice.
+EMAIL_PROVIDER   = os.getenv("EMAIL_PROVIDER", "ghl").strip().lower()
 
 
-async def send_email(to: str, subject: str, html: str) -> None:
+def _mask(e: str) -> str:
+    return f"{e[:1]}***@{e.split('@', 1)[1]}" if e and "@" in e else "?"
+
+
+async def send_email(to: str, subject: str, html: str) -> bool:
+    """Returns True when the provider accepted the message."""
+    if EMAIL_PROVIDER != "resend":
+        print(f"[EMAIL] Not sent by backend (EMAIL_PROVIDER={EMAIL_PROVIDER}): '{subject}' is sent by GoHighLevel", flush=True)
+        return False
     if not RESEND_API_KEY or not to:
-        print(f"[EMAIL] Skipped (no RESEND_API_KEY) — would send to {to}: {subject}", flush=True)
-        return
+        print(f"[EMAIL] Skipped (no RESEND_API_KEY) — would send to {_mask(to)}: {subject}", flush=True)
+        return False
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.post(
@@ -23,29 +36,31 @@ async def send_email(to: str, subject: str, html: str) -> None:
             )
             if r.status_code not in (200, 201):
                 print(f"[EMAIL] Resend error {r.status_code}: {r.text[:200]}", flush=True)
-            else:
-                print(f"[EMAIL] Sent '{subject}' to {to}", flush=True)
+                return False
+            print(f"[EMAIL] Sent '{subject}' to {_mask(to)}", flush=True)
+            return True
     except Exception as e:
-        print(f"[EMAIL] Exception sending to {to}: {e}", flush=True)
+        print(f"[EMAIL] Exception sending to {_mask(to)}: {type(e).__name__}", flush=True)
+        return False
 
 
 def _base(content: str) -> str:
-    return f"""
-<!DOCTYPE html>
+    logo = f"{FRONTEND_URL}/apple-touch-icon.png"
+    return f"""<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#F5F1E8;font-family:Georgia,serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F5F1E8;padding:40px 20px;">
+<body style="margin:0;padding:0;background:#f5f5f7;font-family:'Plus Jakarta Sans',Helvetica,Arial,sans-serif;color:#1c1c1e;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7;padding:32px 16px;">
     <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="background:#F5F1E8;max-width:600px;width:100%;">
-        <tr><td style="border-bottom:2px solid #0E1726;padding-bottom:14px;margin-bottom:0;">
-          <span style="font-family:'Helvetica Neue',Arial,sans-serif;font-size:11px;letter-spacing:0.2em;
-                text-transform:uppercase;font-weight:700;color:#0E1726;">VisaFootprint</span>
+      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:24px;">
+        <tr><td style="padding:28px 32px 0;">
+          <img src="{logo}" width="36" height="36" alt="" style="vertical-align:middle;border-radius:8px;">
+          <span style="font-size:17px;font-weight:700;vertical-align:middle;margin-left:8px;">VisaFootprint</span>
         </td></tr>
-        <tr><td style="padding-top:32px;">{content}</td></tr>
-        <tr><td style="padding-top:40px;border-top:1px solid rgba(14,23,38,0.12);margin-top:40px;">
-          <p style="font-size:12px;color:rgba(14,23,38,0.45);font-family:Helvetica,Arial,sans-serif;margin:0;">
-            VisaFootprint · US Visa Social Media Screening<br>
+        <tr><td style="padding:24px 32px 8px;">{content}</td></tr>
+        <tr><td style="padding:20px 32px 28px;border-top:1px solid #e6e6ea;">
+          <p style="font-size:12px;color:#62626a;margin:0;line-height:1.6;">
+            VisaFootprint is an information tool, not legal advice, and does not predict any visa decision.<br>
             Questions? Reply to this email and we'll help.
           </p>
         </td></tr>
@@ -56,74 +71,44 @@ def _base(content: str) -> str:
 </html>"""
 
 
+def _button(url: str, label: str) -> str:
+    u = _html.escape(url, quote=True)
+    return (f'<a href="{u}" style="display:inline-block;background:#006fe0;color:#ffffff;padding:16px 30px;'
+            f'border-radius:999px;text-decoration:none;font-weight:700;font-size:15px;">{_html.escape(label)}</a>')
+
+
 def payment_confirmed_html(tier: str, screen_url: str) -> str:
     tier_names = {
         "standard": "Standard Scan — 3 accounts",
         "attorney": "Attorney-Reviewed — 10 accounts",
         "monitor":  "VisaFootprint Monitor — monthly",
     }
-    tier_label = tier_names.get(tier, tier.title())
-    body = f"""
-<h1 style="font-size:28px;font-weight:400;color:#0E1726;margin:0 0 16px;line-height:1.2;">
-  Payment confirmed.<br>
-  <em style="font-style:italic;color:#7A1F1F;">Your screening is ready.</em>
-</h1>
-<p style="font-size:15px;color:#0E1726;line-height:1.6;margin:0 0 12px;
-          font-family:Helvetica,Arial,sans-serif;">
-  Thank you for your purchase. Your <strong>{tier_label}</strong> plan is now active.
-</p>
-<p style="font-size:15px;color:#0E1726;line-height:1.6;margin:0 0 24px;
-          font-family:Helvetica,Arial,sans-serif;">
-  Use the link below to start your visa risk screening. <strong>Bookmark it</strong> —
-  it restores your paid access automatically.
-</p>
-<a href="{screen_url}"
-   style="display:inline-block;background:#0E1726;color:#F5F1E8;padding:14px 28px;
-          text-decoration:none;font-weight:700;font-size:14px;
-          font-family:Helvetica,Arial,sans-serif;letter-spacing:0.03em;">
-  Start Your Screening →
-</a>
-<p style="font-size:12px;color:rgba(14,23,38,0.5);margin:20px 0 0;
-          font-family:Helvetica,Arial,sans-serif;">
-  Link not working? Copy and paste this into your browser:<br>
-  <a href="{screen_url}" style="color:#7A1F1F;">{screen_url}</a>
-</p>"""
-    return _base(body)
+    label = _html.escape(tier_names.get(tier, tier.title()))
+    u = _html.escape(screen_url, quote=True)
+    return _base(f"""
+<h1 style="font-size:28px;line-height:1.2;margin:0 0 14px;letter-spacing:-0.02em;">Payment confirmed.</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 12px;">Thank you. Your <strong>{label}</strong> plan is active.</p>
+<p style="font-size:16px;line-height:1.6;margin:0 0 24px;">Use the button below to start your scan. Bookmark the link: it restores your paid access.</p>
+{_button(screen_url, "Start your scan")}
+<p style="font-size:12px;color:#62626a;margin:20px 0 0;">Link not working? Paste this into your browser:<br><a href="{u}" style="color:#006fe0;">{u}</a></p>""")
 
 
-def report_ready_html(name: str, report_url: str, risk_level: str, score: int) -> str:
-    risk_color = "#C83B3B" if risk_level == "HIGH" else "#C98B27" if risk_level == "MEDIUM" else "#3F6B3A"
-    first = name.split()[0] if name else "there"
-    body = f"""
-<h1 style="font-size:28px;font-weight:400;color:#0E1726;margin:0 0 16px;line-height:1.2;">
-  Your report is ready, {first}.<br>
-  <em style="font-style:italic;color:#7A1F1F;">Here's what we found.</em>
-</h1>
-<p style="font-size:15px;color:#0E1726;line-height:1.6;margin:0 0 8px;
-          font-family:Helvetica,Arial,sans-serif;">
-  Your VisaFootprint screening is complete. Your overall risk score is:
-</p>
-<div style="display:inline-block;margin:8px 0 20px;padding:12px 24px;
-            border:2px solid {risk_color};background:rgba(0,0,0,0.03);">
-  <span style="font-size:48px;font-weight:400;color:{risk_color};font-family:Georgia,serif;">
-    {score}
-  </span>
-  <span style="font-size:13px;color:rgba(14,23,38,0.5);font-family:Helvetica,Arial,sans-serif;">
-    &nbsp;/ 100 &nbsp;·&nbsp; {risk_level} RISK
-  </span>
-</div>
-<p style="font-size:15px;color:#0E1726;line-height:1.6;margin:0 0 24px;
-          font-family:Helvetica,Arial,sans-serif;">
-  Click below to view your full report and download your PDF.
-</p>
-<a href="{report_url}"
-   style="display:inline-block;background:#0E1726;color:#F5F1E8;padding:14px 28px;
-          text-decoration:none;font-weight:700;font-size:14px;
-          font-family:Helvetica,Arial,sans-serif;letter-spacing:0.03em;">
-  View Full Report & Download PDF →
-</a>
-<p style="font-size:12px;color:rgba(14,23,38,0.5);margin:16px 0 0;
-          font-family:Helvetica,Arial,sans-serif;">
-  <a href="{report_url}" style="color:#7A1F1F;">{report_url}</a>
-</p>"""
-    return _base(body)
+def report_ready_html(name: str, report_url: str) -> str:
+    first = _html.escape(name.split()[0]) if name and name.strip() else "there"
+    u = _html.escape(report_url, quote=True)
+    return _base(f"""
+<h1 style="font-size:28px;line-height:1.2;margin:0 0 14px;letter-spacing:-0.02em;">Your report is ready, {first}.</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 24px;">Your VisaFootprint scan is finished. For your privacy we keep results out of email, so open the secure link to read your report and download the PDF.</p>
+{_button(report_url, "Open my report")}
+<p style="font-size:12px;color:#62626a;margin:20px 0 0;">The link works for a limited time. Paste this into your browser if the button doesn't work:<br><a href="{u}" style="color:#006fe0;">{u}</a></p>""")
+
+
+def scan_incomplete_html(name: str, report_url: str, platform: str = "", handle: str = "") -> str:
+    first = _html.escape(name.split()[0]) if name and name.strip() else "there"
+    which = f" for {_html.escape(platform)} {_html.escape(handle)}" if platform or handle else ""
+    return _base(f"""
+<h1 style="font-size:28px;line-height:1.2;margin:0 0 14px;letter-spacing:-0.02em;">We couldn't finish your scan, {first}.</h1>
+<p style="font-size:16px;line-height:1.6;margin:0 0 12px;">We weren't able to read any posts{which}. This usually means the account is private, the handle has a typo, or the platform blocked the read.</p>
+<p style="font-size:16px;line-height:1.6;margin:0 0 12px;"><strong>No result has been given.</strong> Not finding posts does not mean your profile is fine, so please don't treat this as a clearance.</p>
+<p style="font-size:16px;line-height:1.6;margin:0 0 24px;">Your free scan has not been used up. Check the handle, make sure the profile is public, and try again.</p>
+{_button(report_url, "See what went wrong")}""")
