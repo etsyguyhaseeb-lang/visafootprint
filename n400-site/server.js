@@ -30,7 +30,7 @@ app.use((req, res, next) => {
 });
 app.use('/node_modules', (_req, res) => res.status(404).end());
 // Never serve server code, package files or docs
-for (const f of ['/server.js', '/package.json', '/package-lock.json', '/SETUP.md', '/api/lead.js', '/lead.test.js']) {
+for (const f of ['/server.js', '/package.json', '/package-lock.json', '/SETUP.md', '/api/lead.js', '/lead.test.js', '/railway.json']) {
   app.get(f, (_req, res) => res.status(404).end());
 }
 
