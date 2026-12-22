@@ -58,6 +58,11 @@ input:not([type=checkbox]),select{display:block;width:100%;min-height:50px;margi
 @media(max-width:560px){.tool{padding:24px 16px;border-radius:24px}.acct{padding:16px 14px}.sum{padding:22px 16px}.g label,.g label.wide{grid-column:1/-1}.hero .btn,.sum .btn{width:100%}.hero>div+div{padding:24px 14px;border-radius:24px}.asks li{grid-template-columns:78px 1fr;padding:16px}}
 .part{border-top:1px solid var(--line);margin-top:34px;padding-top:30px}.part>details{border:0}.part summary{justify-content:flex-start;font-size:15px;padding:12px 0;color:var(--blue)}.part summary:after{font-size:20px}.part details ul{padding-left:20px}.btn.add{margin-top:16px;min-height:50px}.g label.q{grid-column:span 3}input:disabled{background:var(--fog)!important;color:var(--soft)!important}
 @media(max-width:900px){.g label.q{grid-column:span 6}}@media(max-width:560px){.g label.q{grid-column:span 6}.btn.add{width:100%}}
+.finder{background:var(--tint);border-radius:22px;padding:26px;margin-bottom:34px}.finder h3{margin-bottom:6px}.finder .g{margin-top:18px}.finder small{font-weight:400;color:var(--soft)}.finder>details{border:0}.finder summary{justify-content:flex-start;font-size:15px;padding:12px 0;color:var(--blue)}.finder summary:after{font-size:20px}
+#fOut{margin-top:20px}.qrow{display:flex;gap:14px;align-items:center;justify-content:space-between;background:#fff;border-radius:14px;padding:14px 16px;margin-top:10px}.qrow>div{min-width:0}.qrow strong{display:block;font-size:14.5px}.qrow code{display:block;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--soft);overflow-wrap:anywhere;margin-top:4px}.qrow .btn{min-height:42px;padding:0 18px;flex:none;background:var(--fog)}
+.tools{padding-left:20px}.tools li{margin-bottom:10px}.tools a{color:var(--blue);font-weight:600}
+@media(max-width:560px){.finder{padding:20px 14px}.qrow{flex-direction:column;align-items:stretch}.qrow .btn{width:100%}}
+.tools a{overflow-wrap:anywhere}
 #contact{background:linear-gradient(#fff,#ffe3cc)}.cgrid{display:grid;grid-template-columns:.85fr 1.15fr;gap:60px;align-items:start}.cgrid ul{list-style:none;padding:0;margin:26px 0 0}.cgrid ul li{padding:8px 0 8px 30px;position:relative}.cgrid ul li:before{content:"✓";position:absolute;left:0;font-weight:700;color:var(--blue)}.cgrid .lead{font-size:18px;margin:18px 0 0}
 .cform{background:#fff;border-radius:28px;padding:34px;box-shadow:0 18px 44px -20px rgba(120,45,0,.4)}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.cf{display:block;font-weight:600;font-size:14.5px;margin-bottom:16px}.cf small{font-weight:400;color:var(--soft);font-size:14px}.ck{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:var(--soft);margin:12px 0;cursor:pointer}.ck input{width:21px;height:21px;flex:none;margin:0;accent-color:var(--blue)}.cform .btn{width:100%;margin-top:14px}.terms{font-size:13px;line-height:1.55;color:var(--soft);margin-top:14px}.cf .fe{display:block;color:#c62828;font-size:13.5px;margin-top:6px}.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.done{text-align:center;padding:34px 6px}.done h3{font-size:27px;margin-bottom:10px;outline:0}.done p{color:var(--soft)}
 .after{background:var(--tint);border-radius:16px;padding:18px 20px;margin-top:16px;display:flex;gap:14px;align-items:center;justify-content:space-between;font-weight:600}.after .btn{min-height:46px;padding:0 22px;flex:none}
@@ -106,22 +111,35 @@ input:not([type=checkbox]),select{display:block;width:100%;min-height:50px;margi
 <section id="list"><div class="w">
  <p class="lab">Free worksheet</p><h2>Build your <em>N-400 list.</em></h2>
  <div class="tool" id="tool">
+  <div class="finder" id="finder"><h3>Not sure what you've used? Start here.</h3><p class="hint">Type where you studied, where you worked and any old usernames. We'll make searches you can copy into your email. What you type here isn't saved or sent anywhere.</p>
+   <div class="g"><label class="wide">Schools <small>(name or email domain, separate with commas)</small><input id="fSchool" autocomplete="off" maxlength="300" placeholder="San Diego State, sdsu.edu"></label><label class="wide">Employers <small>(name or email domain)</small><input id="fWork" autocomplete="off" maxlength="300" placeholder="Acme Inc, acme.com"></label><label class="wide">Old usernames <small>(optional)</small><input id="fUser" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="300" placeholder="maria.s, msantos90"></label></div>
+   <div id="fOut"></div>
+   <details><summary>More free ways to find old accounts</summary><ul class="tools">
+    <li><strong>Saved passwords.</strong> On Android or Chrome, open <a href="https://passwords.google.com" target="_blank" rel="noopener noreferrer">passwords.google.com</a>. On iPhone, open the Passwords app or Settings &gt; Passwords. Every site listed is an account you made.</li>
+    <li><strong>"Sign in with Google" and "Sign in with Apple."</strong> See apps linked to your Google account at <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">myaccount.google.com/connections</a>. On iPhone, tap your name in Settings and look for Sign in with Apple.</li>
+    <li><strong>App store history.</strong> In the App Store, tap your photo, then Purchased. In Google Play, open your library of apps. Old downloads point to old accounts.</li>
+    <li><strong>Old breaches.</strong> <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a> shows services where an email address appeared in a data breach. It won't show every account.</li>
+    <li><strong>Your own data downloads.</strong> <a href="https://takeout.google.com" target="_blank" rel="noopener noreferrer">Google Takeout</a> and Meta's Accounts Center ("Download your information") list emails, phone numbers and linked accounts.</li>
+    <li><strong>Username search.</strong> <a href="https://whatsmyname.app" target="_blank" rel="noopener noreferrer">WhatsMyName</a> checks one username across hundreds of sites. It only finds public profiles with that exact name, and the search goes to their site.</li>
+    <li><strong>Ask people who know you.</strong> Family and friends may remember old accounts, and old tags or group chats can remind you.</li></ul><p class="hint">These sites aren't run by VisaFootprint.</p></details></div>
   <h3>1. Social media, past 5 years</h3>
   <p class="hint">Tap a platform for each account. Two Instagram accounts? Tap Instagram twice.</p>
   <div class="chips" id="chips"></div>
   <details><summary>Help me remember old accounts</summary><ul>
-   <li>Did you open an account for school, a job, a business or a hobby?</li>
-   <li>Did you change your username, or lose access to an account and start a new one?</li>
-   <li>Did you use a different app in your home country?</li>
-   <li>Is there an account you deleted or deactivated? It still counts if you used it in the past 5 years.</li>
-   <li>Search your email for “welcome” or “verify your account.” Check your saved passwords and app store downloads.</li></ul></details>
+   <li><strong>School:</strong> clubs, classes, student groups and campus jobs often had their own Instagram, Facebook or Discord. Search your email for the school's name.</li>
+   <li><strong>Work:</strong> did you post for a company or run its page? Check onboarding emails and old job descriptions.</li>
+   <li><strong>Business or side work:</strong> a store, freelance profile, church, sports team or community page you managed.</li>
+   <li><strong>Home country:</strong> apps like VK, WeChat, LINE, KakaoTalk, Telegram or local networks.</li>
+   <li><strong>Changed or lost accounts:</strong> a username you changed, or an account you lost access to and replaced.</li>
+   <li><strong>Deleted accounts:</strong> they still count if you used them in the past 5 years.</li>
+   <li><strong>Dating, gaming and video apps:</strong> check whether any of them count as social media for your answers.</li></ul></details>
   <div id="accts"></div>
   <label class="none" id="noneWrap"><input type="checkbox" id="none">I haven't used any social media in the past 5 years</label>
   <div class="part"><h3>2. Phone numbers, past 5 years</h3><p class="hint">Add mobile and landline numbers you used, for personal or business reasons.</p>
-   <details><summary>Help me remember old numbers</summary><ul><li>Did you change carriers, or get a new number when you moved?</li><li>Did you use a prepaid phone, a work phone or a number from another country?</li><li>Check old phone bills, your bank and delivery app profiles, and messages to family.</li></ul></details>
+   <details><summary>Help me remember old numbers</summary><ul><li><strong>Carrier records:</strong> old bills or your carrier account. Moves and carrier changes often meant a new number.</li><li><strong>Other phones:</strong> prepaid phones, work phones, Google Voice or WhatsApp numbers, and numbers from another country.</li><li><strong>Where numbers are saved:</strong> your bank, ride and delivery apps, airline profiles, and the recovery number on your email.</li><li><strong>People:</strong> check how family and friends saved you in their contacts, and old texts to them.</li><li><strong>Email:</strong> search for "verification code" to find services that texted an old number.</li></ul></details>
    <div id="phones"></div><button class="btn alt add" id="addPhone" type="button">+ Add a phone number</button></div>
   <div class="part"><h3>3. Email addresses, past 10 years</h3><p class="hint">The form looks back further for emails than for phone numbers.</p>
-   <details><summary>Help me remember old addresses</summary><ul><li>Did a job or school give you an address?</li><li>Did you make extra addresses for sign-ups, shopping or a business?</li><li>Check your saved passwords, and the recovery address on your current email account.</li></ul></details>
+   <details><summary>Help me remember old addresses</summary><ul><li><strong>School and work:</strong> student and staff addresses, even ones that were shut off.</li><li><strong>Extra addresses:</strong> ones you made for shopping, sign-ups, job hunting or a business.</li><li><strong>Where they're saved:</strong> the recovery address on your main email, saved passwords, and your phone's Mail and Contacts settings.</li><li><strong>Forwarding:</strong> search your main inbox for mail sent to an old address, like <em>to:old@example.com</em>.</li><li><strong>Provider changes:</strong> Hotmail, Yahoo, AOL or an internet provider address from years ago.</li></ul></details>
    <div id="emails"></div><button class="btn alt add" id="addEmail" type="button">+ Add an email address</button></div>
   <div class="sum">
    <p class="count" id="count" aria-live="polite"></p><p class="hint" id="sub"></p>
@@ -292,6 +310,20 @@ $("dl").onclick=function(){if(!ready())return;var name="n400-worksheet.pdf",blob
     $("status").textContent=/Instagram|FBAN|FBAV|TikTok|musical_ly|Bytedance/i.test(navigator.userAgent)?"If nothing downloaded, use Copy as text, or open this page in Safari or Chrome.":"Your PDF is downloading."}
   var f=null;try{f=new File([blob],name,{type:"application/pdf"})}catch(e){}
   if(f&&matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).then(function(){$("status").textContent="Your PDF is ready."},function(e){if(e.name!=="AbortError")down()});else down()};
+/* Search builder. Nothing typed here is saved or sent. */
+var PLAT='(from:instagram.com OR from:facebookmail.com OR from:tiktok.com OR from:x.com OR from:twitter.com OR from:snapchat.com OR from:reddit.com OR from:linkedin.com OR from:youtube.com OR from:discord.com) (welcome OR confirm OR verify OR "reset your password")';
+function items(id){return $(id).value.split(/[,\n]/).map(function(s){return s.replace(/["()]/g,"").trim()}).filter(function(s){return s.length>1}).slice(0,5)}
+function dom(s){return/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(s)}
+function copyText(t,b){function done(m){b.textContent=m;setTimeout(function(){b.textContent="Copy"},1800)}
+  function fb(){var x=el("textarea");x.value=t;x.style.cssText="position:fixed;opacity:0";document.body.appendChild(x);x.select();var ok=false;try{ok=document.execCommand("copy")}catch(e){}x.remove();done(ok?"Copied":"Select and copy")}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done("Copied")},fb);else fb()}
+function finder(){var L=[["Welcome and sign-up emails from social media",PLAT],["Codes sent to old phone numbers or emails",'subject:("verification code" OR "security code" OR "confirm your phone")']];
+  items("fSchool").concat(items("fWork")).forEach(function(n){L.push(["Accounts linked to "+n,dom(n)?"from:"+n+" OR to:"+n:'"'+n+'" (account OR welcome OR verify OR login OR password)'])});
+  items("fUser").forEach(function(u){L.push(["Emails that mention "+u,'"'+u+'"'])});
+  var box=$("fOut");box.textContent="";box.appendChild(el("p",{cls:"hint",text:"Paste each search into Gmail. In Outlook or Yahoo, search the words in quotes."}));
+  L.forEach(function(x){var b=el("button",{type:"button",cls:"btn alt",text:"Copy"});b.onclick=function(){copyText(x[1],b)};box.appendChild(el("div",{cls:"qrow"},[el("div",{},[el("strong",{text:x[0]}),el("code",{text:x[1]})]),b]))});
+  if(items("fUser").length)box.appendChild(el("p",{cls:"hint",text:"For usernames, you can also try WhatsMyName, listed below."}))}
+["fSchool","fWork","fUser"].forEach(function(i){$(i).addEventListener("input",function(){finder();if(!finder.t){finder.t=1;track("n400_finder_used")}})});finder();
 drawHist("phones");drawHist("emails");draw();
 /* Contact form. Sends only the fields below, never the visitor's N-400 list. */
 (function(){var f=$("cform"),t0=Date.now(),busy=false,src={};
@@ -307,5 +339,6 @@ f.onsubmit=function(e){e.preventDefault();if(busy)return;var v=function(n){retur
  fetch(CONFIG.leadUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d),signal:ctl?ctl.signal:undefined}).then(function(r){if(!r.ok)throw 0;track("n400_lead_sent");var b=$("cbox"),h=el("h3",{text:"Thanks, "+d.first_name+". We got it.",tabindex:"-1"});b.textContent="";b.appendChild(el("div",{cls:"done"},[h,el("p",{text:"Our team will follow up by email"+(d.sms_service?" or text":"")+". You can keep working on your N-400 list."})]));h.focus()}).catch(function(){$("cerr").textContent="We couldn't send your form. Your answers are still here. Please try again.";$("cerr").hidden=false;$("csend").textContent="Try again"}).then(function(){clearTimeout(to);busy=false;var s=$("csend");if(s)s.disabled=false})};
 })();
 })();
+
 </script>
 </body></html>

@@ -4,7 +4,7 @@ A stand-alone site. It doesn't touch the main VisaFootprint site or the scan too
 
 | File | Use |
 | --- | --- |
-| `index.html` | N-400 page, list tool (social media, phone numbers and emails) and contact form |
+| `index.html` | N-400 page, account search builder, list tool (social media, phone numbers and emails) and contact form |
 | `api/lead.js` | Relay that passes contact form leads to GoHighLevel |
 | `privacy.html`, `terms.html` | Drafts. Yellow text must be completed and approved by an attorney |
 | `share.png` | Preview image for shared links |
@@ -63,6 +63,8 @@ Phone numbers without a country code are treated as U.S. numbers when they have 
 - [ ] A lead with no text boxes checked gets no texts
 - [ ] With a wrong webhook URL, the form shows an error and keeps the answers
 - [ ] `?utm_source=instagram` shows up on the GHL contact
+- [ ] The "Start here" search builder makes searches and copies them, and its entries are gone after a refresh
+- [ ] Links in "More free ways to find old accounts" open in a new tab
 - [ ] Adding, removing and refreshing works for accounts, phone numbers and emails
 - [ ] On an iPhone, typing 062023 in a date field becomes 06/2023
 - [ ] The phone numbers and emails in the list tool never appear in GHL. Only the contact form is sent
